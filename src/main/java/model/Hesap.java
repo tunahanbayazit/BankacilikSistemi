@@ -1,5 +1,6 @@
 package model;
 
+import exception.BankaException;
 import exception.GecersizTutarException;
 import exception.HesapDondurulmusException;
 import exception.YetersizBakiyeException;
@@ -42,9 +43,16 @@ public abstract class Hesap {
         }
     }
 
+    protected void tarihGecerliMi(LocalDate tarih) {
+        if (tarih == null) {
+            throw new BankaException("İşlem tarihi boş (null) olamaz.");
+        }
+    }
+
     public void paraYatir(double tutar, LocalDate tarih) {
         aktiflikKontrolEt();
         tutarPozitifMi(tutar);
+        tarihGecerliMi(tarih);
         bakiye += tutar;
         islemEkle(new Islem(IslemTuru.PARA_YATIRMA, tutar, tarih, "Para yatırma işlemi"));
     }
@@ -52,6 +60,7 @@ public abstract class Hesap {
     public void paraCek(double tutar, LocalDate tarih) {
         aktiflikKontrolEt();
         tutarPozitifMi(tutar);
+        tarihGecerliMi(tarih);
         cekimKuraliKontrolEt(tutar);
         if (bakiye < tutar) {
             throw new YetersizBakiyeException("Yetersiz bakiye. Mevcut bakiye: " + bakiye);
@@ -60,11 +69,31 @@ public abstract class Hesap {
         islemEkle(new Islem(IslemTuru.PARA_CEKME, tutar, tarih, "Para çekme işlemi"));
     }
 
-    // Alt sınıfların (Vadesiz / Tasarruf) kendine özel çekim kurallarını uygulayacağı metot
+    public void transferGonder(double tutar, LocalDate tarih, String aliciHesapNo) {
+        aktiflikKontrolEt();
+        tutarPozitifMi(tutar);
+        tarihGecerliMi(tarih);
+        cekimKuraliKontrolEt(tutar);
+        if (bakiye < tutar) {
+            throw new YetersizBakiyeException("Transfer için yetersiz bakiye. Mevcut bakiye: " + bakiye);
+        }
+        bakiye -= tutar;
+        islemEkle(new Islem(IslemTuru.TRANSFER_GIDEN, tutar, tarih, aliciHesapNo + " hesabına transfer"));
+    }
+
+    public void transferAl(double tutar, LocalDate tarih, String gonderenHesapNo) {
+        aktiflikKontrolEt();
+        tutarPozitifMi(tutar);
+        tarihGecerliMi(tarih);
+        bakiye += tutar;
+        islemEkle(new Islem(IslemTuru.TRANSFER_GELEN, tutar, tarih, gonderenHesapNo + " hesabından transfer"));
+    }
+
     protected abstract void cekimKuraliKontrolEt(double tutar);
 
     public void aylikFaizUygula(LocalDate tarih) {
         aktiflikKontrolEt();
+        tarihGecerliMi(tarih);
         double faizTutari = faizStratejisi.faizHesapla(bakiye);
         if (faizTutari > 0) {
             bakiye += faizTutari;
@@ -82,10 +111,6 @@ public abstract class Hesap {
 
     public void islemEkle(Islem islem) {
         islemGecmisi.add(islem);
-    }
-
-    protected void bakiyeGuncelle(double yeniBakiye) {
-        this.bakiye = yeniBakiye;
     }
 
     public String getHesapNo() {

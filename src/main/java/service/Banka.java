@@ -4,12 +4,10 @@ import exception.BankaException;
 import exception.GecersizTutarException;
 import exception.HesapBulunamadiException;
 import exception.HesapDondurulmusException;
-import exception.YetersizBakiyeException;
 import factory.HesapFabrikasi;
 import model.Hesap;
 import model.HesapTuru;
 import model.Islem;
-import model.IslemTuru;
 import model.Musteri;
 
 import java.time.LocalDate;
@@ -41,6 +39,9 @@ public class Banka {
     }
 
     public Hesap hesapGetir(String hesapNo) {
+        if (hesapNo == null || hesapNo.isBlank()) {
+            throw new HesapBulunamadiException("Geçersiz hesap numarası.");
+        }
         Hesap hesap = hesaplar.get(hesapNo);
         if (hesap == null) {
             throw new HesapBulunamadiException("Hesap bulunamadı: " + hesapNo);
@@ -59,6 +60,9 @@ public class Banka {
     }
 
     public void transferYap(String gonderenHesapNo, String aliciHesapNo, double tutar, LocalDate tarih) {
+        if (gonderenHesapNo == null || aliciHesapNo == null) {
+            throw new HesapBulunamadiException("Gönderen veya alıcı hesap numarası boş olamaz.");
+        }
         if (gonderenHesapNo.equals(aliciHesapNo)) {
             throw new BankaException("Aynı hesaba transfer yapılamaz.");
         }
@@ -72,16 +76,10 @@ public class Banka {
         if (gonderen.isDondurulmus() || alici.isDondurulmus()) {
             throw new HesapDondurulmusException("Transfer işlemindeki hesaplardan biri dondurulmuş.");
         }
-        if (gonderen.getBakiye() < tutar) {
-            throw new YetersizBakiyeException("Gönderen hesapta yeterli bakiye yok.");
-        }
 
-        // Atomik transfer: Gönderenden düş, alıcıya ekle ve her ikisine işlem kaydı yaz
-        gonderen.paraCek(tutar, tarih);
-        // paraCek kendi içinde PARA_CEKME kaydı attığı için son kaydı TRANSFER_GIDEN olarak güncelleyelim
-        alici.paraYatir(tutar, tarih);
-        gonderen.islemEkle(new Islem(IslemTuru.TRANSFER_GIDEN, tutar, tarih, aliciHesapNo + " hesabına transfer"));
-        alici.islemEkle(new Islem(IslemTuru.TRANSFER_GELEN, tutar, tarih, gonderenHesapNo + " hesabından transfer"));
+        // Önce gönderenden düşülür (bakiye veya limit hatası varsa alıcıya para geçmez)
+        gonderen.transferGonder(tutar, tarih, aliciHesapNo);
+        alici.transferAl(tutar, tarih, gonderenHesapNo);
     }
 
     public List<Islem> islemGecmisiniGetir(String hesapNo) {
@@ -96,5 +94,10 @@ public class Banka {
     public void hesabiDondur(String hesapNo) {
         Hesap hesap = hesapGetir(hesapNo);
         hesap.dondur();
+    }
+
+    public void hesabiAktiflestir(String hesapNo) {
+        Hesap hesap = hesapGetir(hesapNo);
+        hesap.aktiflestir();
     }
 }
