@@ -132,4 +132,12 @@ class BankaTest {
         assertEquals(4020.0, banka.hesapGetir("TR100").getBakiye());
         assertEquals(3090.0, banka.hesapGetir("TR200").getBakiye());
     }
+
+    @Test
+    void transferdeHesapNumaralariNullVerildigindeHataFirlatmali() {
+        assertThrows(HesapBulunamadiException.class, () ->
+                banka.transferYap(null, "TR200", 100.0, ornekTarih));
+        assertThrows(HesapBulunamadiException.class, () ->
+                banka.transferYap("TR100", null, 100.0, ornekTarih));
+    }
 }

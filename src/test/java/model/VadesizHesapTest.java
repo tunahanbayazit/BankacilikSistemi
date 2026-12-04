@@ -84,4 +84,19 @@ class VadesizHesapTest {
         assertEquals(5025.0, hesap.getBakiye());
         assertEquals(IslemTuru.FAIZ_UYGULAMA, hesap.getIslemGecmisi().get(0).getTur());
     }
+
+    @Test
+    void dondurulmusHesabaFaizUygulanamamali() {
+        hesap.dondur();
+        assertThrows(HesapDondurulmusException.class, () -> hesap.aylikFaizUygula(ornekTarih));
+    }
+
+    @Test
+    void sifirBakiyeliHesabaFaizUygulandigindaIslemKaydiOlusmamali() {
+        VadesizHesap bosHesap = new VadesizHesap("TR05", musteri, 0.0);
+        bosHesap.aylikFaizUygula(ornekTarih);
+
+        assertEquals(0.0, bosHesap.getBakiye());
+        assertTrue(bosHesap.getIslemGecmisi().isEmpty());
+    }
 }
